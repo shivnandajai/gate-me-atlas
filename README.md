@@ -2,7 +2,7 @@
 
 GATE ME Atlas is a private website for GATE 2027 Mechanical Engineering preparation. It ranks every syllabus subject and topic by the marks it carried in 17 past papers (2016 to 2026), and its question bank holds all 1,105 questions of those papers with their options and diagrams. It also shows the official GATE 2027 important dates and the latest official notifications.
 
-It has two practice sections, built on the official answer keys and worked solutions (GATE 2026 so far; more years are being added):
+It has two practice sections, built on the official answer keys and worked solutions of all 17 papers:
 
 - **GATE Quiz**: the questions of a paper one at a time, marked as soon as they are answered, with right and wrong sounds (can be switched off) and a worked explanation.
 - **Mock test**: a whole paper under exam conditions, on a screen laid out like the GATE exam: a 180-minute timer that starts with the first question, the question palette, Save & Next, Mark for Review, the GATE virtual calculator and the number keypad. The paper is marked only after it is submitted (or when the time runs out), with a subject-wise breakdown and every question's solution.
