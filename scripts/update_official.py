@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """Refresh data/official.json from the official GATE 2027 website.
 
-Reads two public pages of https://gate2027.iitm.ac.in:
-  /notifications    -> the two newest notifications
-  /important_dates  -> the current schedule (struck-through, superseded dates are ignored)
+Reads three public pages of https://gate2027.iitm.ac.in:
+  /notifications         -> the two newest notifications
+  /important_dates       -> the current schedule (struck-through, superseded dates are ignored)
+  /examination_schedule  -> the day and session of the ME paper
 
-Both pages are tables. Cells that span several rows (the official page uses one
+The pages are tables. Cells that span several rows (the official page uses one
 'GATE 2027 Examinations' cell for three rows of exam dates) are read as part of
 every row they cover.
 
-The script never guesses. If the pages cannot be read or do not look right,
+The script never guesses. If the first two pages cannot be read or do not look right,
 it exits with an error and leaves the previous data file untouched, so the
-website keeps showing the last good information.
+website keeps showing the last good information. If only the paper-wise schedule cannot
+be read, everything else is saved and the ME paper keeps the last official reading.
 
 Usage:
   python scripts/update_official.py            # plain download (normal case)
   python scripts/update_official.py --browser  # render the pages in headless Chromium first
-  python scripts/update_official.py --news-html a.html --dates-html b.html   # test with saved pages
+  python scripts/update_official.py --news-html a.html --dates-html b.html [--exam-html c.html]   # test with saved pages
 """
 import argparse
 import datetime as dt
@@ -32,6 +34,8 @@ from bs4 import BeautifulSoup
 BASE = "https://gate2027.iitm.ac.in"
 NEWS_URL = BASE + "/notifications"
 DATES_URL = BASE + "/important_dates"
+EXAM_URL = BASE + "/examination_schedule"
+PAPER = "ME"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "data" / "official.json"
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -364,7 +368,8 @@ def compact_when(text):
     return norm(t).strip(" ,")
 
 
-def parse_schedule(html, today=None):
+def parse_schedule(html, today=None, paper=None):
+    """The important dates. `paper` is the ME paper's sentence for the exam row (see paper_sentence)."""
     today = today or dt.datetime.now(IST).date()
     soup = clean_soup(html)
     merged, order, last_key = {}, [], None
@@ -414,7 +419,8 @@ def parse_schedule(html, today=None):
         elif key == "reg_special":
             note = compact_when(" ".join(m["texts"])) + (", with late fee" if "late" in act else "")
         elif key == "exam":
-            note = (day_runs(ds) + ". " if ds else "") + "Check the official exam schedule for the ME paper date."
+            days = day_runs(ds) + ". " if ds else ""
+            note = (paper + " Exam days: " + days).strip() if paper else days + f"Check the official exam schedule for the {PAPER} paper date."
         else:
             note = "" if ds else "To be announced"
         out.append({"k": key, "label": LABELS.get(key, norm(m["activity"])[:100]),
@@ -440,6 +446,68 @@ def day_runs(days):
         parts.append(txt)
     text = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
     return text + " " + str(days[-1].year)
+
+
+# ---------------------------------------------------------------- paper-wise schedule
+MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def read_session(text):
+    """'AN - 2:30 pm to 5:30 pm' -> ('afternoon', '2:30–5:30 PM'); None for text that names no session."""
+    m = re.search(r"\b(FN|AN|forenoon|afternoon)\b", text or "", re.I)
+    if not m:
+        return None
+    name = "forenoon" if m[1].lower() in ("fn", "forenoon") else "afternoon"
+    times = [(t.replace(".", ":"), h.upper() + "M") for t, h in re.findall(r"(\d{1,2}[:.]\d{2})\s*([ap])\.?\s?m", text, flags=re.I)]
+    if len(times) != 2:
+        return name, ""
+    (a, x), (b, y) = times
+    return name, f"{a}–{b} {y}" if x == y else f"{a} {x}–{b} {y}"
+
+
+def parse_paper(html, code=PAPER):
+    """The day and session of one paper: {'date', 'session', 'time', 'tentative'}, or None if the page does not
+    give exactly one. A table lists a date per row with the paper codes of each session in its own column
+    (or the session in a cell of the row)."""
+    soup = clean_soup(html)
+    found, columns = [], {}
+    for tr, cells, texts in table_rows(soup):
+        days = [d for t in texts if len(t) <= 60 for d in parse_dates(t)]
+        if not days:
+            for i, t in enumerate(texts):                      # a heading row names the session of its columns
+                if read_session(t):
+                    columns[i] = read_session(t)
+            continue
+        for i, t in enumerate(texts):
+            if code not in re.split(r"[^A-Za-z0-9]+", t) or parse_dates(t):
+                continue
+            session = columns.get(i) or next((read_session(x) for x in texts if read_session(x)), None)
+            if len(set(days)) == 1 and session:
+                found.append((days[0], *session))
+    if len(set(found)) != 1:
+        return None
+    date, session, time_text = found[0]
+    # 'Tentative and subject to change', but not the site's headline 'Tentative paper schedule … is released'
+    notes = [norm(str(t)) for t in soup.find_all(string=re.compile("tentative", re.I))]
+    return {"date": date, "session": session, "time": time_text,
+            "tentative": any(not re.search("released", n, re.I) for n in notes)}
+
+
+def paper_sentence(p, code=PAPER):
+    """'ME paper: 13 Feb 2027 (Sat), afternoon session, 2:30–5:30 PM (tentative).' The website reads it back."""
+    d = p["date"]
+    return (f"{code} paper: {d.day} {MON[d.month - 1]} {d.year} ({WEEKDAY[d.weekday()]}), {p['session']} session"
+            + (", " + p["time"] if p["time"] else "") + (" (tentative)" if p["tentative"] else "") + ".")
+
+
+def last_paper_sentence(old, code=PAPER):
+    """The sentence saved by an earlier run, kept when the paper-wise schedule cannot be read this time."""
+    for d in (old or {}).get("dates", []):
+        if d.get("k") == "exam":
+            m = re.match(re.escape(code) + r" paper: \d{1,2} [A-Z][a-z]{2} 20\d\d [^.]*\.", d.get("note") or "")
+            return m[0] if m else None
+    return None
 
 
 # ---------------------------------------------------------------- main
@@ -485,6 +553,7 @@ def main():
     ap.add_argument("--browser", action="store_true", help="render pages in headless Chromium")
     ap.add_argument("--news-html")
     ap.add_argument("--dates-html")
+    ap.add_argument("--exam-html")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
@@ -497,8 +566,30 @@ def main():
     else:
         news_html, dates_html = fetch_plain(NEWS_URL), fetch_plain(DATES_URL)
 
+    out = pathlib.Path(a.out)
+    old = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
     news = parse_news(news_html)
     dates = parse_schedule(dates_html)
+
+    # the ME paper's day and session; a problem here never stops the other dates and news
+    paper = None
+    if a.exam_html or not a.news_html:
+        try:
+            exam_html = (pathlib.Path(a.exam_html).read_text(encoding="utf-8") if a.exam_html
+                         else fetch_browser([EXAM_URL])[0] if a.browser else fetch_plain(EXAM_URL))
+            paper = parse_paper(exam_html)
+            exam = next((d for d in dates if d["k"] == "exam"), {})
+            if paper and not (exam.get("start") and exam["start"] <= paper["date"].isoformat() <= (exam["end"] or exam["start"])):
+                print(f"::warning::The schedule gives {paper['date']} for the {PAPER} paper, which is not an exam day.")
+                paper = None
+            if not paper:
+                print(f"::warning::The {PAPER} paper was not found in the paper-wise schedule. As read:\n" + describe(exam_html))
+        except Exception as exc:
+            print(f"::warning::The paper-wise schedule could not be read: {exc}")
+    sentence = paper_sentence(paper) if paper else last_paper_sentence(old)
+    if sentence:
+        dates = parse_schedule(dates_html, paper=sentence)
+    print(sentence or f"No {PAPER} paper date yet.")
     problems = validate(news, dates)
     if problems:
         print("Official pages did not look as expected: " + "; ".join(problems), file=sys.stderr)
@@ -516,8 +607,6 @@ def main():
     if a.dry_run:
         print(json.dumps(data, indent=1, ensure_ascii=False))
         return
-    out = pathlib.Path(a.out)
-    old = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
     changed = {k: data[k] for k in ("news", "dates")} != {k: old.get(k) for k in ("news", "dates")}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
