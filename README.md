@@ -1,6 +1,6 @@
 # GATE ME Atlas
 
-GATE ME Atlas is a private website for GATE 2027 Mechanical Engineering preparation. It ranks every syllabus subject and topic by the marks it carried in 17 past papers (2016 to 2026), and its question bank holds all 1,105 questions of those papers with their options and diagrams. It also shows the official GATE 2027 important dates and the latest official notifications.
+GATE ME Atlas is a private website for GATE 2027 Mechanical Engineering preparation. It ranks every syllabus subject and topic by the marks it carried in 17 past papers (2016 to 2026), and its question bank holds all 1,105 questions of those papers with their options, diagrams and worked solutions, and the GATE virtual calculator beside every question. It also shows the official GATE 2027 important dates and the latest official notifications.
 
 It has two practice sections, built on the official answer keys and worked solutions of all 17 papers:
 
@@ -14,10 +14,10 @@ The dates and notifications update automatically twice a day. The updates run on
 ## How the automatic updates work
 
 1. A scheduled GitHub Actions workflow (`.github/workflows/update-official.yml`) runs at 7:59 AM and 7:59 PM India time.
-2. The workflow first tests `scripts/update_official.py` on the sample pages in `tests/`. It then runs the script, which reads two public pages of the official website: the notifications page and the important dates page of https://gate2027.iitm.ac.in.
-3. The script saves the two newest notifications and the current schedule in `data/official.json`. Dates that the official page shows as struck through are ignored.
+2. The workflow first tests `scripts/update_official.py` on the sample pages in `tests/`. It then runs the script, which reads three public pages of the official website https://gate2027.iitm.ac.in: the notifications, the important dates and the examination schedule.
+3. The script saves the two newest notifications, the current dates, and the date, session and time of the ME paper in `data/official.json`. Dates that the official page shows as struck through are ignored.
 4. The workflow then publishes the website. The website reads `data/official.json` every time it opens, so visitors always see the latest saved information.
-5. If the official website cannot be read, or its layout changes so that the script cannot understand it, the script stops without changing the saved data. The website keeps showing the last good information, and GitHub sends an email about the failed run.
+5. If the notifications or the important dates cannot be read, or their layout changes so that the script cannot understand them, the script stops without changing the saved data. The website keeps showing the last good information, and GitHub sends an email about the failed run. If only the examination schedule cannot be read, the script keeps the ME paper's last known date and writes a warning in the run's log.
 
 ## Checking that it works
 

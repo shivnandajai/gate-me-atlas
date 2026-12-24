@@ -17,7 +17,7 @@
 [hidden]{display:none!important}
 :root{
   --bg:#e7ecf4;
-  --ink:#0d1626; --ink-2:#435069; --ink-3:#66728b;
+  --ink:#0d1626; --ink-2:#435069; --ink-3:#5f6b84;
   --line:rgba(13,22,38,.09); --line-2:rgba(13,22,38,.16);
   --accent:#2d5bff; --accent-ink:#ffffff; --accent-soft:rgba(45,91,255,.12);
   --glass:rgba(255,255,255,.56); --glass-strong:rgba(255,255,255,.80); --glass-solid:#f6f8fc;
@@ -28,7 +28,7 @@
   --hi-soft:rgba(229,72,77,.13); --mid-soft:rgba(229,154,0,.15); --lo-soft:rgba(20,160,144,.13);
   --hi-ink:#b4262b; --mid-ink:#8a5a00; --lo-ink:#0b6e63;
   --sec-ga:#eda100; --sec-s1:#e87ba4; --sec-s2:#2a78d6; --sec-s3:#eb6834; --sec-s4:#1baf7a;
-  --heat:#2563d9; --heat-ink:#ffffff;
+  --heat:#2563d9; --heat-ink:var(--ink); --heat-deep:#ffffff;
   --stack-ink:#0b1220;
   --ok:#0b7a3e; --ok-soft:rgba(11,122,62,.12);
   --aur-1:#8cc3ff; --aur-2:#c6b4ff; --aur-3:#94ead1; --aur-4:#ffd0b2; --aur-op:.75;
@@ -52,7 +52,7 @@
     --hi-soft:rgba(229,72,77,.20); --mid-soft:rgba(201,133,0,.22); --lo-soft:rgba(25,158,142,.20);
     --hi-ink:#ff8a8d; --mid-ink:#f2bb52; --lo-ink:#5fd6c4;
     --sec-ga:#c98500; --sec-s1:#d55181; --sec-s2:#3987e5; --sec-s3:#d95926; --sec-s4:#199e70;
-    --heat:#6aa6f0; --heat-ink:#06101f;
+    --heat:#6aa6f0; --heat-ink:#06101f; --heat-deep:#06101f;
     --ok:#4ccf86; --ok-soft:rgba(76,207,134,.15);
     --aur-1:#1e44b8; --aur-2:#5a24b8; --aur-3:#0e6f66; --aur-4:#8f3512; --aur-op:.55;
     color-scheme:dark;
@@ -71,7 +71,7 @@
   --hi-soft:rgba(229,72,77,.20); --mid-soft:rgba(201,133,0,.22); --lo-soft:rgba(25,158,142,.20);
   --hi-ink:#ff8a8d; --mid-ink:#f2bb52; --lo-ink:#5fd6c4;
   --sec-ga:#c98500; --sec-s1:#d55181; --sec-s2:#3987e5; --sec-s3:#d95926; --sec-s4:#199e70;
-  --heat:#6aa6f0; --heat-ink:#06101f;
+  --heat:#6aa6f0; --heat-ink:#06101f; --heat-deep:#06101f;
   --ok:#4ccf86; --ok-soft:rgba(76,207,134,.15);
   --aur-1:#1e44b8; --aur-2:#5a24b8; --aur-3:#0e6f66; --aur-4:#8f3512; --aur-op:.55;
   color-scheme:dark;
@@ -185,7 +185,7 @@ p{margin:0}
    can open them; this page holds nothing else. */
 (() => {
   'use strict';
-  const L = {"salt": "V0IocHWvsFD5yICDe8ghrA==", "iter": 600000, "app": "app.bin?v=3e33fe1f11"};
+  const L = {"salt": "V0IocHWvsFD5yICDe8ghrA==", "iter": 600000, "app": "app.bin?v=c8bbc71346"};
   const NAME = 'gma-lock-' + L.salt.replace(/[^A-Za-z0-9]/g, '').slice(0, 10);   // a new password gets a new name
   const $ = id => document.getElementById(id);
   const form = $('gate'), opening = $('opening'), err = $('err'), go = $('go');
